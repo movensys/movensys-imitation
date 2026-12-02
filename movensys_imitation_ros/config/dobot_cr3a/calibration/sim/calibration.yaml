@@ -1,0 +1,50 @@
+image_size:
+- 1280
+- 720
+crop:
+- 188
+- 0
+- 905
+- 720
+px_per_m: 1370.3203194062978
+t_area_px: 11732
+goal_area_px: 11732
+threshold:
+  hue:
+  - 105
+  - 126
+  sat_min: 98
+  val:
+  - 0
+  - 151
+t_hsv_median:
+- 116
+- 189
+- 99
+centre_uv:
+- 452.87845209682916
+- 351.16297306512104
+goal_mask: goal_mask.png
+reference: reference.png
+meta:
+  created: '2026-11-05T12:47:25'
+  mode: sim
+  image_topic: /image_top/rgb
+  frame_id: camera_top_color_optical_frame
+  stamp: '213.350000000'
+  initial_threshold:
+    hue:
+    - 95
+    - 135
+    sat_min: 60
+    val:
+    - 20
+    - 230
+  refine:
+    hue_margin: 8
+    sv_margin: 40
+  camera_info:
+    fx: 634.0862399675711
+    fy: 634.0862399675711
+    cx: 640.0
+    cy: 360.0

@@ -1,6 +1,6 @@
 # 1. Setup
 
-Host checked: Ubuntu 24.04, ROS 2 Jazzy (`/opt/ros/jazzy`), system Python 3.12.3, RTX 5090, Isaac Sim 5.1 in `~/isaac-sim`, WMX3 SDK in `/opt/wmx3`.
+Host checked: Ubuntu 24.04, ROS 2 Jazzy (`/opt/ros/jazzy`), system Python 3.12.3, RTX 5090, Isaac Sim 6.2 in `~/isaacsim/6.2`, WMX3 SDK in `/opt/wmx3`.
 
 ## 1.1 Python environment (plan task P0.2)
 
@@ -9,7 +9,7 @@ One uv-managed venv on the system Python 3.12 with `--system-site-packages`, so 
 ```bash
 cd ~/workspaces/movensys-imitation
 scripts/setup_venv.sh        # installs uv if missing, creates .venv, torch cu128, lerobot 0.6.1, this package
-source env.bash              # every terminal: ROS_DOMAIN_ID=70, Jazzy, movensys_ws overlay, .venv
+source env.bash              # every terminal: ROS_DOMAIN_ID=0, Jazzy, movensys_ws overlay, .venv
 scripts/smoke_test_gym.sh    # 500 Diffusion steps on lerobot/pusht, then 5 gym-pusht eval episodes
 ```
 
@@ -35,7 +35,7 @@ Verified on 2026-10-13: `cuda: True | torch 2.11.0+cu128 | lerobot 0.6.1 | numpy
 
 ## 1.2 Domain ID and sim time
 
-`~/.bashrc` sets `ROS_DOMAIN_ID=70`; both the manipulator and the teleop compose files pass `${ROS_DOMAIN_ID}` through from the host shell, so start containers from a shell that has it. Ignore the 73 in the manipulator README. `use_sim_time` is true in sim and HIL, false on the real robot.
+`ROS_DOMAIN_ID=0` is the project domain (decided 2026-10-24; `~/.bashrc` and `env.bash` both export 0, Isaac Sim's ROS 2 bridge uses the default 0 and `rmw_fastrtps_cpp`, which interoperates with the cyclonedds host and containers); both the manipulator and the teleop compose files pass `${ROS_DOMAIN_ID}` through from the host shell, so start containers from a shell that has it. Ignore the 73 in the manipulator README. `use_sim_time` is true in sim and HIL, false on the real robot.
 
 ## 1.3 Manipulator container (task P0.3)
 
@@ -58,3 +58,34 @@ sudo --preserve-env=PATH,AMENT_PREFIX_PATH,COLCON_PREFIX_PATH,PYTHONPATH,LD_LIBR
   bash -c "source /opt/ros/jazzy/setup.bash && source ~/workspaces/movensys_ws/install/setup.bash && \
            ros2 launch wmx_r2_package wmx_r2_cr3a_manipulator.launch.py"
 ```
+
+## 1.7 3Dconnexion SpaceMouse (branch feature/support-for-3d-spacemouse)
+
+Host state before the install (checked 2026-10-30 on `lab`): SpaceMouse Pro Wireless on USB
+(`256f:c631`, cabled) and `ros-jazzy-topic-tools` present; no `spacenavd`, no `libspnav`, no
+ROS driver. One apt install with a password brings all three (the ROS package depends on the
+daemon); the user does not need the `input` group, the daemon grabs the device as root:
+
+```bash
+sudo apt install ros-jazzy-spacenav
+systemctl is-active spacenavd            # active; else: sudo systemctl enable --now spacenavd
+python3 -c "import ctypes; l = ctypes.CDLL('libspnav.so.0'); print(l.spnav_open())"   # 0 = daemon reachable
+ros2 launch movensys_imitation_ros spacenav.launch.py      # driver + 60 Hz throttle (topic_tools)
+ros2 run movensys_imitation_ros spacemouse_probe            # axes and key indices
+```
+
+Installed 2026-10-30 (`ros-jazzy-spacenav` 3.3.0, `spacenavd` 1.2, `libspnav0` 1.1); the daemon
+came up enabled and active with its socket at `/var/run/spnav.sock`. After the install rebuild the
+package (`colcon build --symlink-install --base-paths movensys_imitation_ros`, doc/4_sim.md) or the
+new launch files are not in `install/`. Verified the same day: `/spacenav/joy_raw` 1000 Hz and
+`/spacenav/joy` 59 Hz with the puck at rest, six zero axes, two button entries.
+
+Notes.
+
+- `spacenav_node` talks to `spacenavd`, which grabs the evdev device, so `joy_node` on
+  `/dev/input/js0` is not an alternative while the daemon runs; use the spacenav node.
+- The driver's Joy runs at 1 kHz; the launch throttles it to 60 Hz (`doc/4_sim.md`).
+- Over the wireless receiver the daemon works the same; check `ros2 topic hz /spacenav/joy`
+  for gaps before collecting. The cable is the reference setup.
+- Use and calibration: `doc/4_sim.md`, "SpaceMouse input".
+
